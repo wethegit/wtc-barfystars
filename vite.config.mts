@@ -18,7 +18,6 @@ export default defineConfig(({ command, mode }) => {
     resolve: {
       alias: [
         { find: "wtc-barfystars/react", replacement: resolve("src/react/index.tsx") },
-        { find: "wtc-barfystars/style.css", replacement: resolve("src/wtc-barfystars.css") },
         { find: /^wtc-barfystars$/, replacement: resolve("src/wtc-barfystars.ts") },
       ],
     },

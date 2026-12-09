@@ -1,5 +1,5 @@
 import { vector, getFPSMeasure, type Vector, type FPSMeasure } from "./dependencies.js";
-import "./wtc-barfystars.css";
+import "./wtc-barfystars.module.css";
 
 export interface BarfyStarsOptions {
   action?: "hover" | "click" | "callback" | false;

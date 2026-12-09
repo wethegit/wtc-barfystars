@@ -100,6 +100,11 @@ to style that overlay, since it is not a descendant of the target:
 }
 ```
 
+With CSS Modules, pass the generated class (for example,
+`additionalClasses: styles.celebrationParticles`) and write the selector as
+`.celebrationParticles :global(.barfystars-particle)::after`. The published
+stylesheet and documented `barfystars-*` classes remain global.
+
 For custom markup or imperative triggers, attach both refs from the hook:
 
 ```tsx
@@ -174,7 +179,9 @@ The point, in scale, at which the particles need to be removed.
 Additional classes to be provided to the containing element.
 
 **respondToResize** | Boolean | default: `true`  
-Whether the element should respond to resize events. This should happen when the positioning of the anchor also changes in response to resize
+Controls the window resize listener for the standalone emitter's legacy wrapper.
+The React component instead reads the target's bounds on every active animation
+frame. With the hook or a custom `particleContainer`, CSS determines placement.
 
 **eventName** | String | default: `'barf_stars'`  
 This indicates the event to custom listen to on the window that causes the stars to barf if the controller is set to `action:callback`

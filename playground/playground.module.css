@@ -4,27 +4,27 @@
   background: #faf5ff;
 }
 
-main {
+.main {
   max-width: 800px;
   margin: 80px auto;
   padding: 24px;
 }
 
-label {
+.main label {
   display: flex;
   align-items: center;
   gap: 8px;
   margin: 16px 0;
 }
 
-section {
+.main section {
   display: flex;
   flex-wrap: wrap;
   gap: 24px;
   margin: 48px 0;
 }
 
-button {
+.main button {
   padding: 16px 24px;
   border: 1px solid #663399;
   border-radius: 8px;
@@ -39,7 +39,7 @@ button {
   bottom: 24px;
 }
 
-.barfystars-particle::after {
+.particles :global(.barfystars-particle)::after {
   content: "⭐";
   font-size: 28px;
 }

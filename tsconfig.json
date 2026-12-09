@@ -11,8 +11,7 @@
     "types": ["vite/client", "node"],
     "paths": {
       "wtc-barfystars": ["./src/wtc-barfystars.ts"],
-      "wtc-barfystars/react": ["./src/react/index.tsx"],
-      "wtc-barfystars/style.css": ["./src/wtc-barfystars.css"]
+      "wtc-barfystars/react": ["./src/react/index.tsx"]
     }
   },
   "include": ["src", "playground", "vite.config.mts"]
