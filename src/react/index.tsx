@@ -68,7 +68,7 @@ export function useBarfyStars<T extends Element = HTMLElement>(
     if (!layer) return;
     if (overlay) {
       layer.setAttribute("aria-hidden", "true");
-      layer.className = ["barfystars barfystars-layer barfystars-overlay", styles.overlay, additionalClasses]
+      layer.className = [styles.layer, styles.overlay, additionalClasses]
         .filter(Boolean).join(" ");
       element.ownerDocument.body?.append(layer);
     }

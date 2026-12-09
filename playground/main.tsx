@@ -1,6 +1,6 @@
 import { StrictMode, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import Emitter from "wtc-barfystars";
+import Emitter, { barfyStarsClasses } from "wtc-barfystars";
 import { BarfyStars, useBarfyStars } from "wtc-barfystars/react";
 import styles from "./playground.module.css";
 
@@ -11,9 +11,9 @@ function HookExample({ enabled }: { enabled: boolean }) {
   );
 
   return (
-    <div className="barfystars-target">
+    <div className={barfyStarsClasses.target}>
       <button ref={ref} onClick={barf}>Hook trigger</button>
-      <span ref={containerRef} className={`barfystars-layer ${styles.particles}`} aria-hidden="true" />
+      <span ref={containerRef} className={`${barfyStarsClasses.layer} ${styles.particles}`} aria-hidden="true" />
     </div>
   );
 }
@@ -32,9 +32,9 @@ function StandaloneExample({ enabled }: { enabled: boolean }) {
   }, [enabled]);
 
   return (
-    <div className="barfystars-target">
+    <div className={barfyStarsClasses.target}>
       <button ref={target}>Standalone emitter</button>
-      <span ref={layer} className={`barfystars-layer ${styles.particles}`} aria-hidden="true" />
+      <span ref={layer} className={`${barfyStarsClasses.layer} ${styles.particles}`} aria-hidden="true" />
     </div>
   );
 }

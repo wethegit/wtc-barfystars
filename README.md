@@ -26,15 +26,15 @@ Customize it as you want:
 
 ```scss
 #unicorns {
-  .barfystars-particle::after {
+  [data-barfystars-particle]::after {
     content: "🦄";
     font-size: 30px;
   }
-  .barfystars-particle--2::after {
+  [data-barfystars-particle="2"]::after {
     content: "⭐️";
     font-size: 20px;
   }
-  .barfystars-particle--3::after {
+  [data-barfystars-particle="3"]::after {
     content: "☄️";
     font-size: 25px;
   }
@@ -94,21 +94,25 @@ to style that overlay, since it is not a descendant of the target:
 ```
 
 ```css
-.celebration-particles .barfystars-particle::after {
+.celebration-particles [data-barfystars-particle]::after {
   content: "⭐";
   font-size: 24px;
 }
 ```
 
 With CSS Modules, pass the generated class (for example,
-`additionalClasses: styles.celebrationParticles`) and write the selector as
-`.celebrationParticles :global(.barfystars-particle)::after`. The published
-stylesheet and documented `barfystars-*` classes remain global.
+`additionalClasses: styles.celebrationParticles`) and use
+`.celebrationParticles [data-barfystars-particle]::after` in your module.
+In v2, built-in class names are hashed. Use `[data-barfystars-particle]` to
+style all particles or match its numeric value to style a specific variant.
+Keep importing `wtc-barfystars/style.css` for the default styles.
 
 For custom markup or imperative triggers, attach both refs from the hook:
 
 ```tsx
+import { barfyStarsClasses } from "wtc-barfystars";
 import { useBarfyStars } from "wtc-barfystars/react";
+import "wtc-barfystars/style.css";
 
 function CustomCelebration() {
   const { ref, containerRef, barf } = useBarfyStars<HTMLButtonElement>({
@@ -116,12 +120,12 @@ function CustomCelebration() {
   });
 
   return (
-    <div className="barfystars-target">
+    <div className={barfyStarsClasses.target}>
       <button ref={ref} onClick={barf}>Celebrate</button>
       <span
         ref={containerRef}
         aria-hidden="true"
-        className="barfystars-layer"
+        className={barfyStarsClasses.layer}
       />
     </div>
   );
@@ -129,7 +133,7 @@ function CustomCelebration() {
 ```
 
 By default, the hook leaves placement and positioning of the particle layer to you. The
-stylesheet provides overridable `.barfystars-target` and `.barfystars-layer`
+stylesheet provides overridable `barfyStarsClasses.target` and `barfyStarsClasses.layer`
 defaults for layouts like the example above. The hook's second
 argument is the same enabled flag, defaulting to `true`. Pass `true` as the third
 argument to use the component's body-mounted overlay without attaching `containerRef`.

@@ -1,6 +1,11 @@
 import { vector, type Vector } from "./dependencies.js";
 import { fpsMeasure } from "./measure-fps.js";
-import "./wtc-barfystars.module.css";
+import styles from "./wtc-barfystars.module.css";
+
+export const barfyStarsClasses = {
+  target: styles.target,
+  layer: styles.layer,
+} as const;
 
 export interface BarfyStarsOptions {
   action?: "hover" | "click" | "callback" | false;
@@ -58,19 +63,9 @@ class Particle {
   constructor(emitter: BarfyStars<Element>) {
     this.emitter = emitter;
     this.element = document.createElement("span");
-    this.element.className = this.emitter.particleClasses;
-    if (this.emitter.particleContainer !== this.emitter.element) {
-      Object.assign(this.element.style, {
-        display: "block",
-        position: "absolute",
-        width: "1px",
-        height: "1px",
-        left: "50%",
-        top: "50%",
-        pointerEvents: "none",
-        zIndex: "3",
-      });
-    }
+    const variant = Math.floor(Math.random() * this.emitter.numUniqueParticles) + 1;
+    this.element.className = this.emitter.getParticleClasses(variant);
+    this.element.dataset.barfystarsParticle = String(variant);
 
     let randomFactorX = Math.random();
     this.momentum = new vector(
@@ -489,10 +484,13 @@ class BarfyStars<T extends Element = HTMLElement> {
   }
 
   get particleClasses(): string {
-    let c = this.particleBaseClassName;
-    return (
-      c + " " + c + "--" + Math.ceil(Math.random() * this.numUniqueParticles)
-    );
+    return this.getParticleClasses(Math.floor(Math.random() * this.numUniqueParticles) + 1);
+  }
+
+  getParticleClasses(variant: number): string {
+    const base = this.particleBaseClassName;
+    const classes = `${base} ${base}--${variant}`;
+    return base === styles.particle ? classes : `${styles.particle} ${classes}`;
   }
 
   set numUniqueParticles(value: number | undefined) {
@@ -506,7 +504,7 @@ class BarfyStars<T extends Element = HTMLElement> {
     if (typeof value == "string") this._particleBaseClassName = value;
   }
   get particleBaseClassName(): string {
-    return this._particleBaseClassName || "barfystars-particle";
+    return this._particleBaseClassName || styles.particle;
   }
 
   set action(value: BarfyStarsOptions["action"]) {
@@ -525,7 +523,7 @@ class BarfyStars<T extends Element = HTMLElement> {
       this._wrapperClassname = value;
   }
   get wrapperClassname(): string {
-    return `${this._wrapperClassname || "barfystars"} ${
+    return `${this._wrapperClassname || styles.wrapper} ${
       this.additionalClasses
     }`;
   }

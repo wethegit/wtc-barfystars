@@ -39,7 +39,7 @@
   bottom: 24px;
 }
 
-.particles :global(.barfystars-particle)::after {
+.particles [data-barfystars-particle]::after {
   content: "⭐";
   font-size: 28px;
 }
