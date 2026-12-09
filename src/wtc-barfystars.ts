@@ -1,4 +1,5 @@
-import { vector, getFPSMeasure, type Vector, type FPSMeasure } from "./dependencies.js";
+import { vector, type Vector } from "./dependencies.js";
+import { fpsMeasure } from "./measure-fps.js";
 import "./wtc-barfystars.module.css";
 
 export interface BarfyStarsOptions {
@@ -24,9 +25,7 @@ const ACTIONS = {
   CALLBACK: 2,
 } as const;
 
-let fpsMeasure: FPSMeasure;
 let activeEmitters = 0;
-let fpsRestartFrame: number | null = null;
 
 /**
  * The Particle class is responsible for undertaking the calculations based on properties
@@ -313,15 +312,7 @@ class BarfyStars<T extends Element = HTMLElement> {
 
       activeEmitters++;
       this.measuringFPS = true;
-      if (!fpsMeasure) {
-        fpsMeasure = getFPSMeasure();
-      } else if (!fpsMeasure.running && fpsRestartFrame === null) {
-        // Let the stopped monitor's pending frame drain before restarting it.
-        fpsRestartFrame = requestAnimationFrame(() => {
-          fpsRestartFrame = null;
-          if (activeEmitters > 0) fpsMeasure.start();
-        });
-      }
+      if (activeEmitters === 1) fpsMeasure.start();
 
       this.onBarf = this.barf.bind(this);
 
@@ -359,11 +350,7 @@ class BarfyStars<T extends Element = HTMLElement> {
     if (this.measuringFPS) {
       this.measuringFPS = false;
       activeEmitters--;
-      if (activeEmitters === 0) {
-        fpsMeasure.stop();
-        if (fpsRestartFrame !== null) cancelAnimationFrame(fpsRestartFrame);
-        fpsRestartFrame = null;
-      }
+      if (activeEmitters === 0) fpsMeasure.stop();
     }
     clearTimeout(this.cssTimeout);
     if (this.onResize) window.removeEventListener("resize", this.onResize);
