@@ -1,0 +1,45 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #242424;
+  background: #faf5ff;
+}
+
+main {
+  max-width: 800px;
+  margin: 80px auto;
+  padding: 24px;
+}
+
+label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 0;
+}
+
+section {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  margin: 48px 0;
+}
+
+button {
+  padding: 16px 24px;
+  border: 1px solid #663399;
+  border-radius: 8px;
+  background: white;
+  color: #663399;
+  cursor: pointer;
+}
+
+.fixed {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+}
+
+.barfystars-particle::after {
+  content: "⭐";
+  font-size: 28px;
+}

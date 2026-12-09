@@ -1,0 +1,19 @@
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "lib": ["ES2020", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "types": ["vite/client", "node"],
+    "paths": {
+      "wtc-barfystars": ["./src/wtc-barfystars.ts"],
+      "wtc-barfystars/react": ["./src/react/index.tsx"],
+      "wtc-barfystars/style.css": ["./src/wtc-barfystars.css"]
+    }
+  },
+  "include": ["src", "playground", "vite.config.mts"]
+}

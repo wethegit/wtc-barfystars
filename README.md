@@ -183,3 +183,24 @@ Call `barfUnicorns.destroy()` when a vanilla emitter is no longer needed. This
 removes its event listeners and particles, cancels its animation and pending style
 updates, and restores the original DOM placement and inline styles when using the
 legacy wrapper. Calling `destroy()` more than once is safe.
+
+## Development
+
+```sh
+npm ci
+npm run dev
+```
+
+Open the URL printed by Vite to use the local React playground. It runs against
+the TypeScript sources in Strict Mode and includes click/hover components, a hook
+trigger, a standalone emitter, fixed positioning, option updates, enable/disable,
+and mount/unmount controls.
+
+`npm run typecheck` checks library and playground types. `npm run build` builds
+the library with Vite and generates declarations from the TypeScript sources,
+preserving the ESM/CommonJS exports and optional React entry. To build and preview
+the playground separately, run `npm run build:playground` and `npm run preview`.
+The playground is not included in the published package.
+
+`npm test` builds the package and checks its ESM/CommonJS exports, consumer types,
+SSR rendering, optional React dependency, and standalone FPS cleanup.
