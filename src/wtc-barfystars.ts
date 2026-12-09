@@ -1,15 +1,32 @@
-import vector from "wtc-vector";
-import getFPSMeasure from "wtc-measure-fps";
+import { vector, getFPSMeasure, type Vector, type FPSMeasure } from "./dependencies.js";
+import "./wtc-barfystars.css";
+
+export interface BarfyStarsOptions {
+  action?: "hover" | "click" | "callback" | false;
+  momentum?: number;
+  gravity?: number;
+  friction?: number;
+  numParticles?: number;
+  numUniqueParticles?: number;
+  scaleInitial?: number;
+  scaleFactor?: number;
+  removeAt?: number;
+  additionalClasses?: string;
+  respondToResize?: boolean;
+  eventName?: string;
+  /** Render particles here without wrapping or modifying the target's styles. */
+  particleContainer?: HTMLElement;
+}
 
 const ACTIONS = {
   HOVER: 0,
   CLICK: 1,
   CALLBACK: 2,
-};
+} as const;
 
-let fpsMeasure;
+let fpsMeasure: FPSMeasure;
 let activeEmitters = 0;
-let fpsRestartFrame = null;
+let fpsRestartFrame: number | null = null;
 
 /**
  * The Particle class is responsible for undertaking the calculations based on properties
@@ -21,6 +38,17 @@ let fpsRestartFrame = null;
  * @created July 4th, 2017
  */
 class Particle {
+  element: HTMLSpanElement;
+  emitter: BarfyStars;
+  momentum: Vector;
+  position: Vector;
+  scale: number;
+  opacity: number;
+  gravity: Vector;
+  rotation: number;
+  private _momentumfactor?: number;
+  private _friction?: number;
+
   /**
    * Creates an instance of Particle.
    *
@@ -28,7 +56,7 @@ class Particle {
    * @param {BarfyStars} emitter         The emitter class that provides the properties.
    * @memberOf Particle
    */
-  constructor(emitter) {
+  constructor(emitter: BarfyStars) {
     this.emitter = emitter;
     this.element = document.createElement("span");
     this.element.className = this.emitter.particleClasses;
@@ -80,7 +108,7 @@ class Particle {
     this.position = pos;
 
     this.element.style.transform = `translate(${this.position.x}px, ${this.position.y}px) scale(${this.scale}) rotate(${this.rotation}deg)`;
-    this.element.style.opacity = this.opacity;
+    this.element.style.opacity = String(this.opacity);
 
     if (this.scale < this.removeAt || fpsMeasure.average60 < 5)
       this.emitter.removeParticle(this);
@@ -97,11 +125,11 @@ class Particle {
    * @memberOf Particle
    * @default 5.0
    */
-  set momentumfactor(value) {
-    if (!isNaN(value)) this._momentumfactor = value;
+  set momentumfactor(value: number | undefined) {
+    if (!isNaN(value as number)) this._momentumfactor = value;
   }
 
-  get momentumfactor() {
+  get momentumfactor(): number {
     return this._momentumfactor || this.emitter.momentum || 5.0;
   }
 
@@ -111,10 +139,10 @@ class Particle {
    * @memberOf Particle
    * @default 0.999
    */
-  set friction(value) {
+  set friction(value: number | undefined) {
     if (value && typeof value === "number") this._friction = value;
   }
-  get friction() {
+  get friction(): number {
     return this._friction || this.emitter.friction || 0.999;
   }
 
@@ -126,7 +154,7 @@ class Particle {
    * @memberOf Particle
    * @default 0.5
    */
-  get scaleInitial() {
+  get scaleInitial(): number {
     return this.emitter.scaleInitial || 0.5;
   }
 
@@ -138,7 +166,7 @@ class Particle {
    * @memberOf Particle
    * @default 0.8
    */
-  get scaleFactor() {
+  get scaleFactor(): number {
     return this.emitter.scaleFactor || 0.8;
   }
 
@@ -150,7 +178,7 @@ class Particle {
    * @memberOf Particle
    * @default 0.05
    */
-  get removeAt() {
+  get removeAt(): number {
     return this.emitter.removeAt || 0.05;
   }
 
@@ -162,7 +190,7 @@ class Particle {
    * @memberOf Particle
    * @default 0.05
    */
-  get gravityFactor() {
+  get gravityFactor(): number {
     return this.emitter.gravity || 0.4;
   }
 }
@@ -188,7 +216,38 @@ class Particle {
  * @param {HTMLElement} options.particleContainer - Mount particles here without wrapping or restyling the target.
  */
 class BarfyStars {
-  constructor(element, options) {
+  element: HTMLElement;
+  particleContainer: HTMLElement;
+  private animationFrame?: number;
+  private cssTimeout?: ReturnType<typeof setTimeout>;
+  private measuringFPS = false;
+  private originalInlineStyle?: string | null;
+  private originalStyle?: CSSStyleDeclaration;
+  private onResize?: () => void;
+  private onBarf?: () => void;
+  private eventTarget?: HTMLElement | Window;
+  private eventType?: string;
+  private _configured?: boolean;
+  private _working?: boolean;
+  private _running?: boolean;
+  private _wrapper: HTMLDivElement | null = null;
+  private _particles?: Particle[];
+  private _numUniqueParticles?: number;
+  private _particleBaseClassName?: string;
+  private _action?: number | false;
+  private _wrapperClassname?: string;
+  private _momentum?: number;
+  private _gravity?: number;
+  private _friction?: number;
+  private _numParticles?: number;
+  private _scaleInitial?: number;
+  private _scaleFactor?: number;
+  private _removeAt?: number;
+  private _additionalClasses?: string;
+  private _respondToResize?: boolean;
+  private _eventName?: string;
+
+  constructor(element: HTMLElement, options?: BarfyStarsOptions) {
     this.element = element;
     this.particleContainer = options?.particleContainer || element;
 
@@ -204,13 +263,14 @@ class BarfyStars {
         this.scaleFactor = options.scaleFactor;
         this.removeAt = options.removeAt;
         this.additionalClasses = options.additionalClasses;
-        this.respondToResize = options.respondToResize !== false && options.respondToResize !== "false";
+        const respondToResize: unknown = options.respondToResize;
+        this.respondToResize = respondToResize !== false && respondToResize !== "false";
         this.eventName = options.eventName;
       }
 
       // the config set on the element overwrites the options passed to the class
       if (element.dataset.config) {
-        let config = JSON.parse(element.dataset.config);
+        let config: BarfyStarsOptions = JSON.parse(element.dataset.config);
 
         this.action = config.action;
         this.momentum = config.momentum;
@@ -222,7 +282,8 @@ class BarfyStars {
         this.scaleFactor = config.scaleFactor;
         this.removeAt = config.removeAt;
         this.additionalClasses = config.additionalClasses;
-        this.respondToResize = config.respondToResize !== false && config.respondToResize !== "false";
+        const respondToResize: unknown = config.respondToResize;
+        this.respondToResize = respondToResize !== false && respondToResize !== "false";
         this.eventName = config.eventName;
       }
 
@@ -244,7 +305,7 @@ class BarfyStars {
       if (this.particleContainer === this.element) {
         this.originalInlineStyle = this.element.getAttribute("style");
         this.originalStyle = getComputedStyle(this.element);
-        this.element.parentElement.insertBefore(this.wrapper, this.element);
+        this.element.parentElement!.insertBefore(this.wrapper, this.element);
         this.wrapper.appendChild(this.element);
         this.ammendCSS(false);
       }
@@ -293,19 +354,21 @@ class BarfyStars {
   destroy() {
     this.working = false;
     this.running = false;
-    cancelAnimationFrame(this.animationFrame);
+    if (this.animationFrame !== undefined) cancelAnimationFrame(this.animationFrame);
     if (this.measuringFPS) {
       this.measuringFPS = false;
       activeEmitters--;
       if (activeEmitters === 0) {
         fpsMeasure.stop();
-        cancelAnimationFrame(fpsRestartFrame);
+        if (fpsRestartFrame !== null) cancelAnimationFrame(fpsRestartFrame);
         fpsRestartFrame = null;
       }
     }
     clearTimeout(this.cssTimeout);
     if (this.onResize) window.removeEventListener("resize", this.onResize);
-    this.eventTarget?.removeEventListener(this.eventType, this.onBarf);
+    if (this.eventType && this.onBarf) {
+      this.eventTarget?.removeEventListener(this.eventType, this.onBarf);
+    }
     this.particles.forEach((particle) => particle.element.remove());
     this.particles.length = 0;
     if (this._wrapper) {
@@ -315,7 +378,7 @@ class BarfyStars {
         this._wrapper.remove();
       }
       if (this.originalInlineStyle === null) this.element.removeAttribute("style");
-      else this.element.setAttribute("style", this.originalInlineStyle);
+      else this.element.setAttribute("style", this.originalInlineStyle!);
       this._wrapper = null;
     }
   }
@@ -329,15 +392,15 @@ class BarfyStars {
 
     this.cssTimeout = setTimeout(
       () => {
-        w.style.display = this.originalStyle.display;
-        w.style.position = this.originalStyle.position;
-        w.style.width = this.originalStyle.width;
-        w.style.height = this.originalStyle.height;
-        w.style.top = this.originalStyle.top;
-        w.style.right = this.originalStyle.right;
-        w.style.bottom = this.originalStyle.bottom;
-        w.style.left = this.originalStyle.left;
-        w.style.marginRight = this.originalStyle.marginRight;
+        w.style.display = this.originalStyle!.display;
+        w.style.position = this.originalStyle!.position;
+        w.style.width = this.originalStyle!.width;
+        w.style.height = this.originalStyle!.height;
+        w.style.top = this.originalStyle!.top;
+        w.style.right = this.originalStyle!.right;
+        w.style.bottom = this.originalStyle!.bottom;
+        w.style.left = this.originalStyle!.left;
+        w.style.marginRight = this.originalStyle!.marginRight;
         w.style.pointerEvents = "none";
 
         e.style.position = "relative";
@@ -379,7 +442,7 @@ class BarfyStars {
     }
   }
 
-  removeParticle(particle) {
+  removeParticle(particle: Particle) {
     setTimeout(() => {
       for (let i = this.particles.length - 1; i >= 0; i--) {
         if (this.particles[i] === particle) {
@@ -395,32 +458,32 @@ class BarfyStars {
     }, 0);
   }
 
-  set configured(value) {
+  set configured(value: boolean) {
     this._configured = value === true;
   }
-  get configured() {
+  get configured(): boolean {
     return this._configured === true;
   }
 
-  set working(value) {
+  set working(value: boolean) {
     this._working = value === true;
   }
-  get working() {
+  get working(): boolean {
     return this._working === true;
   }
 
-  set running(value) {
+  set running(value: boolean) {
     let oldValue = this.running;
     this._running = value === true;
     if (this._running === true && oldValue === false) {
       this.run();
     }
   }
-  get running() {
+  get running(): boolean {
     return this._running === true;
   }
 
-  get wrapper() {
+  get wrapper(): HTMLDivElement {
     if (!this._wrapper) {
       this._wrapper = document.createElement("div");
       this._wrapper.className = this.wrapperClassname;
@@ -429,122 +492,122 @@ class BarfyStars {
     return this._wrapper;
   }
 
-  get particles() {
+  get particles(): Particle[] {
     if (!this._particles) {
       this._particles = [];
     }
     return this._particles;
   }
 
-  get particleClasses() {
+  get particleClasses(): string {
     let c = this.particleBaseClassName;
     return (
       c + " " + c + "--" + Math.ceil(Math.random() * this.numUniqueParticles)
     );
   }
 
-  set numUniqueParticles(value) {
-    if (!isNaN(value)) this._numUniqueParticles = value;
+  set numUniqueParticles(value: number | undefined) {
+    if (!isNaN(value as number)) this._numUniqueParticles = value;
   }
-  get numUniqueParticles() {
+  get numUniqueParticles(): number {
     return this._numUniqueParticles || 5;
   }
 
-  set particleBaseClassName(value) {
+  set particleBaseClassName(value: string | undefined) {
     if (typeof value == "string") this._particleBaseClassName = value;
   }
-  get particleBaseClassName() {
+  get particleBaseClassName(): string {
     return this._particleBaseClassName || "barfystars-particle";
   }
 
-  set action(value) {
+  set action(value: BarfyStarsOptions["action"]) {
     if (value === false) this._action = value;
     else {
-      this._action = ["hover", "click", "callback"].indexOf(value);
+      this._action = ["hover", "click", "callback"].indexOf(value ?? "");
       if (this._action < 0) this._action = 0;
     }
   }
-  get action() {
+  get action(): number | false | undefined {
     return this._action;
   }
 
-  set wrapperClassname(value) {
+  set wrapperClassname(value: string | undefined) {
     if (typeof value == "string" && value.length > 3)
       this._wrapperClassname = value;
   }
-  get wrapperClassname() {
+  get wrapperClassname(): string {
     return `${this._wrapperClassname || "barfystars"} ${
       this.additionalClasses
     }`;
   }
 
-  set momentum(value) {
-    if (!isNaN(value)) this._momentum = value;
+  set momentum(value: number | undefined) {
+    if (!isNaN(value as number)) this._momentum = value;
   }
-  get momentum() {
+  get momentum(): number | null {
     return this._momentum || null;
   }
 
-  set gravity(value) {
-    if (!isNaN(value)) this._gravity = value;
+  set gravity(value: number | undefined) {
+    if (!isNaN(value as number)) this._gravity = value;
   }
-  get gravity() {
+  get gravity(): number | null {
     return this._gravity || null;
   }
 
-  set friction(value) {
-    if (!isNaN(value)) this._friction = value;
+  set friction(value: number | undefined) {
+    if (!isNaN(value as number)) this._friction = value;
   }
-  get friction() {
+  get friction(): number | null {
     return this._friction || null;
   }
 
-  set numParticles(value) {
-    if (!isNaN(value)) this._numParticles = value;
+  set numParticles(value: number | undefined) {
+    if (!isNaN(value as number)) this._numParticles = value;
   }
-  get numParticles() {
+  get numParticles(): number {
     return this._numParticles || 20;
   }
 
-  set scaleInitial(value) {
-    if (!isNaN(value)) this._scaleInitial = value;
+  set scaleInitial(value: number | undefined) {
+    if (!isNaN(value as number)) this._scaleInitial = value;
   }
-  get scaleInitial() {
+  get scaleInitial(): number | null {
     return this._scaleInitial || null;
   }
 
-  set scaleFactor(value) {
-    if (!isNaN(value)) this._scaleFactor = value;
+  set scaleFactor(value: number | undefined) {
+    if (!isNaN(value as number)) this._scaleFactor = value;
   }
-  get scaleFactor() {
+  get scaleFactor(): number | null {
     return this._scaleFactor || null;
   }
 
-  set removeAt(value) {
-    if (!isNaN(value)) this._removeAt = value;
+  set removeAt(value: number | undefined) {
+    if (!isNaN(value as number)) this._removeAt = value;
   }
-  get removeAt() {
+  get removeAt(): number | null {
     return this._removeAt || null;
   }
 
-  set additionalClasses(value) {
+  set additionalClasses(value: string | undefined) {
     if (typeof value == "string") this._additionalClasses = value;
   }
-  get additionalClasses() {
+  get additionalClasses(): string {
     return this._additionalClasses || "";
   }
 
-  set respondToResize(value) {
+  set respondToResize(value: boolean) {
     this._respondToResize = value === true;
   }
-  get respondToResize() {
+  get respondToResize(): boolean {
     return this._respondToResize !== false;
   }
 
-  set eventName(value) {
+  set eventName(value: string | undefined) {
     if (typeof value === "string") this._eventName = value;
   }
-  get eventName() {
+  get eventName(): string {
     return this._eventName || "barf_stars";
   }
 }
