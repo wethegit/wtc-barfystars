@@ -2,8 +2,7 @@ import { StrictMode, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import Emitter from "wtc-barfystars";
 import { BarfyStars, useBarfyStars } from "wtc-barfystars/react";
-import "wtc-barfystars/style.css";
-import "./style.css";
+import styles from "./playground.module.css";
 
 function HookExample({ enabled }: { enabled: boolean }) {
   const { ref, containerRef, barf } = useBarfyStars<HTMLButtonElement>(
@@ -14,7 +13,7 @@ function HookExample({ enabled }: { enabled: boolean }) {
   return (
     <div className="barfystars-target">
       <button ref={ref} onClick={barf}>Hook trigger</button>
-      <span ref={containerRef} className="barfystars-layer" aria-hidden="true" />
+      <span ref={containerRef} className={`barfystars-layer ${styles.particles}`} aria-hidden="true" />
     </div>
   );
 }
@@ -35,7 +34,7 @@ function StandaloneExample({ enabled }: { enabled: boolean }) {
   return (
     <div className="barfystars-target">
       <button ref={target}>Standalone emitter</button>
-      <span ref={layer} className="barfystars-layer" aria-hidden="true" />
+      <span ref={layer} className={`barfystars-layer ${styles.particles}`} aria-hidden="true" />
     </div>
   );
 }
@@ -46,7 +45,7 @@ function App() {
   const [numParticles, setNumParticles] = useState(30);
 
   return (
-    <main>
+    <main className={styles.main}>
       <h1>BarfyStars playground</h1>
       <p>Test component props, option updates, cleanup and Strict Mode locally.</p>
       <label>
@@ -67,15 +66,15 @@ function App() {
       {mounted && (
         <section>
           <BarfyStars as="button" enabled={enabled}
-            options={{ action: "click", numParticles }}>Click component</BarfyStars>
+            options={{ action: "click", numParticles, additionalClasses: styles.particles }}>Click component</BarfyStars>
           <BarfyStars as="button" enabled={enabled}
-            options={{ action: "hover", numParticles }}>Hover component</BarfyStars>
+            options={{ action: "hover", numParticles, additionalClasses: styles.particles }}>Hover component</BarfyStars>
           <BarfyStars as="input" type="button" value="Void element" enabled={enabled}
-            options={{ action: "click", numParticles }} />
+            options={{ action: "click", numParticles, additionalClasses: styles.particles }} />
           <HookExample enabled={enabled} />
           <StandaloneExample enabled={enabled} />
-          <BarfyStars as="button" className="fixed" enabled={enabled}
-            options={{ action: "click", numParticles }}>Fixed-position component</BarfyStars>
+          <BarfyStars as="button" className={styles.fixed} enabled={enabled}
+            options={{ action: "click", numParticles, additionalClasses: styles.particles }}>Fixed-position component</BarfyStars>
         </section>
       )}
     </main>

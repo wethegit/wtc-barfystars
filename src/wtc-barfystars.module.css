@@ -1,19 +1,19 @@
-:where(.barfystars-target) {
+:where(:global(.barfystars-target)) {
     position: relative;
 }
 
-:where(.barfystars-layer) {
+:where(:global(.barfystars-layer)) {
     position: absolute;
     inset: 0;
     pointer-events: none;
 }
 
-:where(.barfystars-layer.barfystars-overlay) {
+:where(:global(.barfystars-layer).overlay) {
     position: fixed;
     inset: auto;
 }
 
-:where(.barfystars-particle) {
+:where(:global(.barfystars-particle)) {
     display: block;
     height: 1px;
     left: 50%;
@@ -24,7 +24,7 @@
     z-index: 3;
 }
 
-:where(.barfystars-particle)::after {
+:where(:global(.barfystars-particle))::after {
     content: "";
     background-size: contain;
     background-repeat: no-repeat;

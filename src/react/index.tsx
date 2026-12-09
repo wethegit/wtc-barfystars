@@ -14,6 +14,7 @@ import {
   type RefCallback,
 } from "react";
 import Emitter, { type BarfyStarsOptions as EmitterOptions } from "../wtc-barfystars.js";
+import styles from "../wtc-barfystars.module.css";
 
 export type BarfyStarsOptions = Omit<EmitterOptions, "particleContainer">;
 export type BarfyStarsTag = keyof JSX.IntrinsicElements;
@@ -74,7 +75,8 @@ function useEmitter<T extends Element>(
     if (!layer) return;
     if (overlay) {
       layer.setAttribute("aria-hidden", "true");
-      layer.className = ["barfystars barfystars-layer barfystars-overlay", additionalClasses].filter(Boolean).join(" ");
+      layer.className = ["barfystars barfystars-layer barfystars-overlay", styles.overlay, additionalClasses]
+        .filter(Boolean).join(" ");
       element.ownerDocument.body?.append(layer);
     }
     const Controller = overlay ? OverlayEmitter : Emitter;
