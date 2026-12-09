@@ -23,7 +23,7 @@ export type BarfyStarsProps<T extends ElementType = "div"> = {
   as?: T;
   options?: BarfyStarsOptions;
   enabled?: boolean;
-} & Omit<ComponentPropsWithRef<NoInfer<T>>, "as" | "options" | "enabled">;
+} & Omit<ComponentPropsWithRef<NoInfer<T>>, "as" | "options" | "enabled" | "dangerouslySetInnerHTML">;
 
 export interface UseBarfyStarsReturn<T extends HTMLElement = HTMLElement> {
   ref: RefCallback<T>;
