@@ -61,7 +61,6 @@
     }
   },
   "dependencies": {
-    "wtc-measure-fps": "^0.0.2",
     "wtc-vector": "^0.1.11"
   },
   "repository": {
