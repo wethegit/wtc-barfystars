@@ -70,6 +70,8 @@ function App() {
             options={{ action: "click", numParticles }}>Click component</BarfyStars>
           <BarfyStars as="button" enabled={enabled}
             options={{ action: "hover", numParticles }}>Hover component</BarfyStars>
+          <BarfyStars as="input" type="button" value="Void element" enabled={enabled}
+            options={{ action: "click", numParticles }} />
           <HookExample enabled={enabled} />
           <StandaloneExample enabled={enabled} />
           <BarfyStars as="button" className="fixed" enabled={enabled}

@@ -8,6 +8,11 @@
     pointer-events: none;
 }
 
+:where(.barfystars-layer.barfystars-overlay) {
+    position: fixed;
+    inset: auto;
+}
+
 :where(.barfystars-particle) {
     display: block;
     height: 1px;
