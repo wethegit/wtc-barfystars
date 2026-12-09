@@ -128,10 +128,12 @@ function CustomCelebration() {
 }
 ```
 
-The hook leaves placement and positioning of the particle layer to you. The
+By default, the hook leaves placement and positioning of the particle layer to you. The
 stylesheet provides overridable `.barfystars-target` and `.barfystars-layer`
 defaults for layouts like the example above. The hook's second
-argument is the same enabled flag, defaulting to `true`. `barf` is stable and safely
+argument is the same enabled flag, defaulting to `true`. Pass `true` as the third
+argument to use the component's body-mounted overlay without attaching `containerRef`.
+`barf` is stable and safely
 does nothing while disabled or before mounting. Keep React-managed children outside
 the particle layer.
 
@@ -180,8 +182,8 @@ Additional classes to be provided to the containing element.
 
 **respondToResize** | Boolean | default: `true`  
 Controls the window resize listener for the standalone emitter's legacy wrapper.
-The React component instead reads the target's bounds on every active animation
-frame. With the hook or a custom `particleContainer`, CSS determines placement.
+The React overlay instead reads the target's bounds on every active animation
+frame. With the hook's default mode or a custom `particleContainer`, CSS determines placement.
 
 **eventName** | String | default: `'barf_stars'`  
 This indicates the event to custom listen to on the window that causes the stars to barf if the controller is set to `action:callback`

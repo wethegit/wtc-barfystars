@@ -25,18 +25,11 @@ export type BarfyStarsProps<T extends ElementType = "div"> = {
   enabled?: boolean;
 } & Omit<ComponentPropsWithRef<NoInfer<T>>, "as" | "options" | "enabled" | "dangerouslySetInnerHTML">;
 
-export interface UseBarfyStarsReturn<T extends HTMLElement = HTMLElement> {
+export interface UseBarfyStarsReturn<T extends Element = HTMLElement> {
   ref: RefCallback<T>;
   containerRef: RefCallback<HTMLElement>;
   barf: () => void;
   element: T | null;
-}
-
-export function useBarfyStars<T extends HTMLElement = HTMLElement>(
-  options: BarfyStarsOptions = {},
-  enabled = true
-): UseBarfyStarsReturn<T> {
-  return useEmitter<T>(options, enabled, false);
 }
 
 class OverlayEmitter extends Emitter<Element> {
@@ -55,11 +48,11 @@ class OverlayEmitter extends Emitter<Element> {
   }
 }
 
-function useEmitter<T extends Element>(
+export function useBarfyStars<T extends Element = HTMLElement>(
   options: BarfyStarsOptions = {},
-  enabled: boolean,
-  overlay: boolean
-) {
+  enabled = true,
+  overlay = false
+): UseBarfyStarsReturn<T> {
   const [element, ref] = useState<T | null>(null);
   const [container, containerRef] = useState<HTMLElement | null>(null);
   const instance = useRef<Emitter<Element> | null>(null);
@@ -106,7 +99,7 @@ export function BarfyStars<T extends ElementType = "div">(
 ): ReactElement {
   const Component: ElementType = as ?? "div";
   const forwardedRef = externalRef as Ref<unknown> | undefined;
-  const { ref } = useEmitter<Element>(options, enabled, true);
+  const { ref } = useBarfyStars<Element>(options, enabled, true);
   const targetRef = useCallback((node: unknown) => {
     const DOMElement = (node as Element | null)?.ownerDocument?.defaultView?.Element;
     ref(DOMElement && node instanceof DOMElement ? node : null);
