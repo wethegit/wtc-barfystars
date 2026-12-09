@@ -39,7 +39,7 @@ let fpsRestartFrame: number | null = null;
  */
 class Particle {
   element: HTMLSpanElement;
-  emitter: BarfyStars;
+  emitter: BarfyStars<Element>;
   momentum: Vector;
   position: Vector;
   scale: number;
@@ -56,7 +56,7 @@ class Particle {
    * @param {BarfyStars} emitter         The emitter class that provides the properties.
    * @memberOf Particle
    */
-  constructor(emitter: BarfyStars) {
+  constructor(emitter: BarfyStars<Element>) {
     this.emitter = emitter;
     this.element = document.createElement("span");
     this.element.className = this.emitter.particleClasses;
@@ -215,9 +215,9 @@ class Particle {
  * @param {string} options.eventName - This indicates the event to custom listen to on the window that causes the stars to barf if the controller is set to action:callback
  * @param {HTMLElement} options.particleContainer - Mount particles here without wrapping or restyling the target.
  */
-class BarfyStars {
-  element: HTMLElement;
-  particleContainer: HTMLElement;
+class BarfyStars<T extends Element = HTMLElement> {
+  element: T;
+  particleContainer: HTMLElement | T;
   private animationFrame?: number;
   private cssTimeout?: ReturnType<typeof setTimeout>;
   private measuringFPS = false;
@@ -225,7 +225,7 @@ class BarfyStars {
   private originalStyle?: CSSStyleDeclaration;
   private onResize?: () => void;
   private onBarf?: () => void;
-  private eventTarget?: HTMLElement | Window;
+  private eventTarget?: Element | Window;
   private eventType?: string;
   private _configured?: boolean;
   private _working?: boolean;
@@ -247,7 +247,7 @@ class BarfyStars {
   private _respondToResize?: boolean;
   private _eventName?: string;
 
-  constructor(element: HTMLElement, options?: BarfyStarsOptions) {
+  constructor(element: T, options?: BarfyStarsOptions) {
     this.element = element;
     this.particleContainer = options?.particleContainer || element;
 
@@ -269,8 +269,9 @@ class BarfyStars {
       }
 
       // the config set on the element overwrites the options passed to the class
-      if (element.dataset.config) {
-        let config: BarfyStarsOptions = JSON.parse(element.dataset.config);
+      const dataConfig = element.getAttribute("data-config");
+      if (dataConfig) {
+        let config: BarfyStarsOptions = JSON.parse(dataConfig);
 
         this.action = config.action;
         this.momentum = config.momentum;
@@ -385,7 +386,8 @@ class BarfyStars {
 
   ammendCSS(hasTimeout = true) {
     let w = this.wrapper;
-    let e = this.element;
+    if (!("style" in this.element)) return;
+    const e = this.element as T & ElementCSSInlineStyle;
 
     w.style.cssText = "";
     e.style.cssText = "";
@@ -428,7 +430,7 @@ class BarfyStars {
       for (let i = 0; i < this.numParticles; i++) {
         this.addParticle();
       }
-      this.running = true;
+      if (this.particles.length > 0) this.running = true;
     }
   }
 

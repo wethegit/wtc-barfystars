@@ -77,22 +77,28 @@ function Celebration() {
 }
 ```
 
-`as` defaults to `"div"` and infers the HTML props, event types and ref type.
-Choose an HTML element that can contain children (not a void element such as
-`input` or `img`). Use normal props, `className`, `style` and children to customize
-the target. For example:
+`as` defaults to `"div"` and infers props, events, and refs from the selected
+element or React component. It does not inject children or styles into the
+target, so void elements such as `input` and `img`, as well as `textarea`,
+`table`, and SVG elements, keep their native markup rules. Custom components
+must pass their ref to a DOM element to emit particles.
+
+The component mounts an overlay in the target's document body and aligns it
+with the target while particles are animating. Use `options.additionalClasses`
+to style that overlay, since it is not a descendant of the target:
+
+```tsx
+<BarfyStars as="input" type="button" value="Celebrate"
+  options={{ action: "click", additionalClasses: "celebration-particles" }}
+/>
+```
 
 ```css
-.celebration .barfystars-particle::after {
+.celebration-particles .barfystars-particle::after {
   content: "⭐";
   font-size: 24px;
 }
 ```
-
-The stylesheet gives `.barfystars-target` a zero-specificity `position: relative`
-fallback and positions `.barfystars-layer` over it. Your classes can override these
-defaults, including fixed or absolute target positioning. The component adds no
-inline styles and passes your `style` prop through unchanged.
 
 For custom markup or imperative triggers, attach both refs from the hook:
 
@@ -117,7 +123,9 @@ function CustomCelebration() {
 }
 ```
 
-The hook leaves placement and positioning of the particle layer to you. Its second
+The hook leaves placement and positioning of the particle layer to you. The
+stylesheet provides overridable `.barfystars-target` and `.barfystars-layer`
+defaults for layouts like the example above. The hook's second
 argument is the same enabled flag, defaulting to `true`. `barf` is stable and safely
 does nothing while disabled or before mounting. Keep React-managed children outside
 the particle layer.
