@@ -201,6 +201,3 @@ the library with Vite and generates declarations from the TypeScript sources,
 preserving the ESM/CommonJS exports and optional React entry. To build and preview
 the playground separately, run `npm run build:playground` and `npm run preview`.
 The playground is not included in the published package.
-
-`npm test` builds the package and checks its ESM/CommonJS exports, consumer types,
-SSR rendering, optional React dependency, and standalone FPS cleanup.

@@ -2,7 +2,6 @@
 
 import {
   createElement,
-  forwardRef,
   useCallback,
   useEffect,
   useRef,
@@ -10,6 +9,7 @@ import {
   type ComponentPropsWithRef,
   type JSX,
   type ReactElement,
+  type Ref,
   type RefCallback,
 } from "react";
 import Emitter, { type BarfyStarsOptions as EmitterOptions } from "../wtc-barfystars.js";
@@ -27,15 +27,17 @@ export type BarfyStarsProps<T extends BarfyStarsTag = "div"> = {
   enabled?: boolean;
 } & Omit<ComponentPropsWithRef<NoInfer<T>>, "as" | "options" | "enabled">;
 
-export function useBarfyStars<T extends HTMLElement = HTMLElement>(
-  options: BarfyStarsOptions = {},
-  enabled = true
-): {
+export interface UseBarfyStarsReturn<T extends HTMLElement = HTMLElement> {
   ref: RefCallback<T>;
   containerRef: RefCallback<HTMLElement>;
   barf: () => void;
   element: T | null;
-} {
+}
+
+export function useBarfyStars<T extends HTMLElement = HTMLElement>(
+  options: BarfyStarsOptions = {},
+  enabled = true
+): UseBarfyStarsReturn<T> {
   const [element, ref] = useState<T | null>(null);
   const [container, containerRef] = useState<HTMLElement | null>(null);
   const instance = useRef<Emitter | null>(null);
@@ -67,15 +69,16 @@ export function useBarfyStars<T extends HTMLElement = HTMLElement>(
   return { ref, containerRef, barf, element };
 }
 
-export const BarfyStars = forwardRef<HTMLElement, BarfyStarsProps<BarfyStarsTag>>(function BarfyStars(
-  { as: Component = "div", options, enabled = true, children, className, ...props },
-  forwardedRef
-) {
+export function BarfyStars<T extends BarfyStarsTag = "div">(
+  { as, options, enabled = true, children, className, ref: externalRef, ...props }: BarfyStarsProps<T>
+): ReactElement {
+  const Component = as ?? "div";
+  const forwardedRef = externalRef as Ref<HTMLElement> | undefined;
   const { ref, containerRef } = useBarfyStars(options, enabled);
   const targetRef = useCallback((node: HTMLElement | null) => {
     ref(node);
     const cleanup = typeof forwardedRef === "function" ?
-      (forwardedRef as RefCallback<HTMLElement>)(node) : undefined;
+      forwardedRef(node) : undefined;
     if (forwardedRef && typeof forwardedRef !== "function") forwardedRef.current = node;
     return () => {
       ref(null);
@@ -99,6 +102,6 @@ export const BarfyStars = forwardRef<HTMLElement, BarfyStarsProps<BarfyStarsTag>
       className: ["barfystars barfystars-layer", options?.additionalClasses].filter(Boolean).join(" "),
     })
   );
-}) as <T extends BarfyStarsTag = "div">(props: BarfyStarsProps<T>) => ReactElement;
+}
 
 export default BarfyStars;
