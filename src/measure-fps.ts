@@ -1,7 +1,7 @@
 const SAMPLE_SIZE = 60;
 const DEFAULT_FPS = 60;
 
-/** Based on wtc-measure-fps (see LICENSE). Shared by emitters. */
+/** Based on wtc-measure-fps */
 class MeasureFPS {
   average60 = DEFAULT_FPS;
 
