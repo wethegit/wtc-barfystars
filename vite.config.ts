@@ -21,18 +21,18 @@ const reactEntry = resolve(
 
 export default defineConfig(({ command, mode }) => {
   const playground = command === "serve" || mode === "playground";
-  const umd = mode === "umd";
+  const browser = mode === "browser";
 
   return {
     plugins: playground
       ? [react()]
-      : umd
+      : browser
         ? []
         : [
             dts({
               tsconfigPath: "tsconfig.build.json",
               include: ["src"],
-              outDirs: ["dist", { dir: "dist", moduleFormat: "esm" }],
+              outDirs: ["dist"],
             }),
           ],
     resolve: {
@@ -43,23 +43,19 @@ export default defineConfig(({ command, mode }) => {
           outDir: "playground-dist",
         }
       : {
-          emptyOutDir: !umd,
+          emptyOutDir: !browser,
           sourcemap: true,
           lib: {
-            entry: umd
+            entry: browser
               ? coreEntry
               : {
                   "wtc-barfystars": coreEntry,
                   "react/index": reactEntry,
                 },
             name: "wtcBarfystars",
-            formats: umd ? ["umd"] : ["es", "cjs"],
-            fileName: (format, name) =>
-              umd
-                ? "wtc-barfystars.umd.js"
-                : format === "es"
-                  ? `${name === "wtc-barfystars" ? `${name}.modern` : name}.mjs`
-                  : `${name}.js`,
+            formats: browser ? ["iife"] : ["es"],
+            fileName: (_format, name) =>
+              browser ? "wtc-barfystars.iife.js" : `${name}.js`,
             cssFileName: "wtc-barfystars",
           },
           rolldownOptions: {

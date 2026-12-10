@@ -33,7 +33,7 @@ export type BarfyStarsProps<T extends ElementType = "div"> = {
 } & TargetProps<ComponentPropsWithRef<NoInfer<T>>>;
 
 export interface UseBarfyStarsReturn<T extends Element = HTMLElement> {
-  ref: RefCallback<T>;
+  triggerRef: RefCallback<T>;
   containerRef: RefCallback<HTMLElement>;
   barf: () => void;
   element: T | null;
@@ -44,7 +44,7 @@ export function useBarfyStars<T extends Element = HTMLElement>(
   enabled = true,
   overlay = false,
 ): UseBarfyStarsReturn<T> {
-  const [element, ref] = useState<T | null>(null);
+  const [element, triggerRef] = useState<T | null>(null);
   const [container, containerRef] = useState<HTMLElement | null>(null);
   const instance = useRef<Emitter<Element> | null>(null);
   const externalLayer = overlay ? null : container;
@@ -75,7 +75,7 @@ export function useBarfyStars<T extends Element = HTMLElement>(
   });
 
   const barf = useCallback(() => instance.current?.barf(), []);
-  return { ref, containerRef, barf, element };
+  return { triggerRef, containerRef, barf, element };
 }
 
 export function BarfyStars<T extends ElementType = "div">({
@@ -87,10 +87,10 @@ export function BarfyStars<T extends ElementType = "div">({
 }: BarfyStarsProps<T>): ReactElement {
   const Component: ElementType = as ?? "div";
   const forwardedRef = externalRef as Ref<unknown> | undefined;
-  const { ref } = useBarfyStars<Element>(options, enabled, true);
+  const { triggerRef } = useBarfyStars<Element>(options, enabled, true);
   const targetRef = useCallback(
-    (node: unknown) => attachTargetRef(node, ref, forwardedRef),
-    [ref, forwardedRef],
+    (node: unknown) => attachTargetRef(node, triggerRef, forwardedRef),
+    [triggerRef, forwardedRef],
   );
 
   return createElement(Component, { ...props, ref: targetRef });

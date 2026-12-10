@@ -1,4 +1,4 @@
-import { vector, type Vector } from "./dependencies.js";
+import { Vec2 } from "wtc-math";
 import { fpsMeasure } from "./measure-fps.js";
 import styles from "./wtc-barfystars.module.css";
 
@@ -26,13 +26,14 @@ export interface BarfyStarsOptions {
 
 type LiveOptions = Omit<BarfyStarsOptions, "particleContainer">;
 
+
 const ACTIONS = {
   HOVER: 0,
   CLICK: 1,
   CALLBACK: 2,
 } as const;
 
-let activeEmitters = 0;
+let runningEmitters = 0;
 
 /**
  * The Particle class is responsible for undertaking the calculations based on properties
@@ -46,11 +47,11 @@ let activeEmitters = 0;
 class Particle {
   element: HTMLSpanElement;
   emitter: BarfyStars<Element>;
-  momentum: Vector;
-  position: Vector;
+  momentum: Vec2;
+  position: Vec2;
   scale: number;
   opacity: number;
-  gravity: Vector;
+  gravity: Vec2;
   rotation: number;
   private _momentumfactor?: number;
   private _friction?: number;
@@ -71,19 +72,16 @@ class Particle {
     this.element.dataset.barfystarsParticle = String(variant);
 
     let randomFactorX = Math.random();
-    this.momentum = new vector(
+    this.momentum = new Vec2(
       this.momentumfactor * -1 + randomFactorX * (this.momentumfactor * 2),
       this.momentumfactor * -1 +
         Math.random() * (this.momentumfactor * (-1 - this.gravityFactor)),
     );
-    this.position = this.momentum.multiplyScalarNew(10);
-    this.position.y = 0;
-    this.position.add(new vector(0, 0));
-    this.position = new vector(0, 0);
+    this.position = new Vec2(0, 0);
 
     this.scale = this.scaleInitial + Math.random() * this.scaleFactor;
     this.opacity = 1;
-    this.gravity = new vector(0, this.gravityFactor);
+    this.gravity = new Vec2(0, this.gravityFactor);
     this.rotation = this.momentum.x;
 
     this.run();
@@ -279,7 +277,6 @@ class BarfyStars<T extends Element = HTMLElement> {
     this.updateWrapperStyles(false);
     this.working = true;
     this.configured = true;
-    if (++activeEmitters === 1) fpsMeasure.start();
   }
 
   /** Replace the live options without remounting the emitter or clearing particles. */
@@ -394,7 +391,7 @@ class BarfyStars<T extends Element = HTMLElement> {
     this.destroyed = true;
     this.working = false;
     this.running = false;
-    if (--activeEmitters === 0) fpsMeasure.stop();
+
     clearTimeout(this.cssTimeout);
     clearTimeout(this.removalTimeout);
     this.pendingRemovals.clear();
@@ -530,14 +527,18 @@ class BarfyStars<T extends Element = HTMLElement> {
   }
 
   set running(value: boolean) {
-    const wasRunning = this.running;
-    this._running = value === true && !this.destroyed;
-    if (!this._running) {
+    const running = value === true && !this.destroyed;
+    if (running === this.running) return;
+    this._running = running;
+
+    if (running) {
+      if (++runningEmitters === 1) fpsMeasure.start();
+      this.run();
+    } else {
       if (this.animationFrame !== undefined)
         this.view?.cancelAnimationFrame(this.animationFrame);
       this.animationFrame = undefined;
-    } else if (!wasRunning) {
-      this.run();
+      if (--runningEmitters === 0) fpsMeasure.stop();
     }
   }
   get running(): boolean {

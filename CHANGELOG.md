@@ -12,3 +12,5 @@
   The `wtc-barfystars/style.css` import is unchanged.
 - Add optional React 19 support with `BarfyStars` and `useBarfyStars`, typed
   package exports, and explicit emitter cleanup.
+- Publish typed ES modules and a standalone browser bundle for classic `<script>`
+  tags.
