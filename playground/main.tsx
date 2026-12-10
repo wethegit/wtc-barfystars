@@ -50,6 +50,37 @@ function StandaloneExample({ enabled, numParticles }: ExampleProps) {
   );
 }
 
+function ModalExample({ enabled, numParticles }: ExampleProps) {
+  const dialog = useRef<HTMLDialogElement>(null);
+
+  return (
+    <>
+      <button type="button" onClick={() => dialog.current?.showModal()}>
+        Open modal
+      </button>
+      <dialog ref={dialog} aria-labelledby="particle-modal-title">
+        <h2 id="particle-modal-title">Modal example</h2>
+        <p>Trigger a burst, then close and reopen the modal to try it again.</p>
+        <BarfyStars
+          as="button"
+          type="button"
+          enabled={enabled}
+          options={{
+            action: "click",
+            numParticles,
+            additionalClasses: styles.particles,
+          }}
+        >
+          Emit particles
+        </BarfyStars>{" "}
+        <button type="button" onClick={() => dialog.current?.close()}>
+          Close modal
+        </button>
+      </dialog>
+    </>
+  );
+}
+
 function App() {
   const [enabled, setEnabled] = useState(true);
   const [mounted, setMounted] = useState(true);
@@ -84,6 +115,7 @@ function App() {
             options={{ action: "click", numParticles, additionalClasses: styles.particles }} />
           <HookExample enabled={enabled} numParticles={numParticles} />
           <StandaloneExample enabled={enabled} numParticles={numParticles} />
+          <ModalExample enabled={enabled} numParticles={numParticles} />
           <BarfyStars as="button" className={styles.fixed} enabled={enabled}
             options={{ action: "click", numParticles, additionalClasses: styles.particles }}>Fixed-position component</BarfyStars>
         </section>
