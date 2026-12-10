@@ -30,6 +30,8 @@ class MeasureFPS {
     if (this.frame === null) return;
     globalThis.cancelAnimationFrame(this.frame);
     this.frame = null;
+    // Let the next burst start before there are fresh samples to throttle it.
+    this.average60 = DEFAULT_FPS;
   }
 
   private readonly sample = (now: number) => {

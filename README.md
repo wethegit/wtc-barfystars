@@ -22,6 +22,10 @@ import BarfyStars from "wtc-barfystars";
 const barfUnicorns = new BarfyStars(document.getElementById("unicorns"));
 ```
 
+The package exports ES modules. For a classic `<script>` tag, the standalone
+browser bundle is `dist/wtc-barfystars.iife.js` and exposes
+`wtcBarfystars.default`. Load `dist/wtc-barfystars.css` alongside it.
+
 Customize it as you want:
 
 ```scss
@@ -89,7 +93,8 @@ The component aligns a separate overlay with the target while particles are anim
 
 The built-in classes are scoped with CSS Modules. Use `[data-barfystars-particle]` to style all particles or match its numeric value to style a specific variant. Keep importing `wtc-barfystars/style.css` for the default styles.
 
-For custom markup or imperative triggers, attach both refs from the hook:
+For custom markup or imperative triggers, attach `triggerRef` to the element
+that triggers the effect and `containerRef` to the separate particle layer.
 
 ```tsx
 import { barfyStarsClasses } from "wtc-barfystars";
@@ -97,13 +102,13 @@ import { useBarfyStars } from "wtc-barfystars/react";
 import "wtc-barfystars/style.css";
 
 function CustomCelebration() {
-  const { ref, containerRef, barf } = useBarfyStars<HTMLButtonElement>({
+  const { triggerRef, containerRef, barf } = useBarfyStars<HTMLButtonElement>({
     action: false,
   });
 
   return (
     <div className={barfyStarsClasses.target}>
-      <button ref={ref} onClick={barf}>
+      <button ref={triggerRef} onClick={barf}>
         Celebrate
       </button>
       <span

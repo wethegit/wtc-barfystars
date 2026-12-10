@@ -7,14 +7,14 @@ import styles from "./playground.module.css";
 type ExampleProps = { enabled: boolean; numParticles: number };
 
 function HookExample({ enabled, numParticles }: ExampleProps) {
-  const { ref, containerRef, barf } = useBarfyStars<HTMLButtonElement>(
+  const { triggerRef, containerRef, barf } = useBarfyStars<HTMLButtonElement>(
     { action: false, numParticles },
     enabled
   );
 
   return (
     <div className={barfyStarsClasses.target}>
-      <button ref={ref} onClick={barf}>Hook trigger</button>
+      <button ref={triggerRef} onClick={barf}>Hook trigger</button>
       <span ref={containerRef} className={`${barfyStarsClasses.layer} ${styles.particles}`} aria-hidden="true" />
     </div>
   );
