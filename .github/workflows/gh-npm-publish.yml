@@ -1,26 +1,55 @@
-name: Publish to NPM
+name: Release
 
 on:
   push:
     branches:
       - master
 
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
-  publish:
+  release:
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
+      pull-requests: write
+      id-token: write
+    env:
+      HUSKY: 0
     steps:
-      - uses: actions/checkout@v7.0.1
+      - name: Checkout
+        uses: actions/checkout@v7
         with:
+          fetch-depth: 0
           persist-credentials: false
 
-      # Publish to npm
-      - uses: actions/setup-node@v7.2.0
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
         with:
-          node-version-file: .nvmrc
-          registry-url: https://registry.npmjs.org/
-      - run: npm ci
-      - run: npm publish --access public
-        env:
-          NODE_AUTH_TOKEN: ${{secrets.NPM_TOKEN}}
+          node-version-file: '.nvmrc'
+          registry-url: https://registry.npmjs.org
+
+      # Trusted publishing requires npm >= 11.5.1
+      - name: Update npm
+        run: npm install -g npm@latest
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check
+        run: npm run typecheck
+        
+      - name: Create release pull request or publish
+        uses: changesets/action@v2
+        with:
+          github-token: ${{ github.token }}
+          version-script: npm run version
+          publish-script: npm run release
+          commit-message: 'chore: release packages'
+          pr-title: 'chore: release packages'
+          create-github-releases: true
+          push-git-tags: true
