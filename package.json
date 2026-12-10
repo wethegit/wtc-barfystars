@@ -37,7 +37,10 @@
     "dev": "vite",
     "build:playground": "npm run typecheck && vite build --mode playground",
     "preview": "vite preview --outDir playground-dist",
-    "prepare": "npm run build"
+    "prepare": "npm run build",
+    "changeset": "changeset",
+    "version": "changeset version",
+    "release": "npm run build && changeset publish"
   },
   "peerDependencies": {
     "react": ">=19.0.0"
@@ -62,6 +65,8 @@
   "author": "Liam Egan <liam@wethecollective.com> (http://wethecollective.com)",
   "license": "MIT",
   "devDependencies": {
+    "@changesets/changelog-github": "^2.0.1",
+    "@changesets/cli": "^3.1.0",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
