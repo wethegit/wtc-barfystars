@@ -95,5 +95,3 @@ export function BarfyStars<T extends ElementType = "div">({
 
   return createElement(Component, { ...props, ref: targetRef });
 }
-
-export default BarfyStars;

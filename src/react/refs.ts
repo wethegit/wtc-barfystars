@@ -7,7 +7,7 @@ import type { Ref, RefCallback } from "react";
  * receives whatever the component exposes, including an imperative handle.
  *
  * Returning a React 19 ref cleanup makes us responsible for detaching both
- * refs. Run the caller's cleanup if it provided one; otherwise clear its ref.
+ * refs. Run the caller's cleanup if it provided one, otherwise clear its ref.
  */
 export function attachTargetRef(
   node: unknown,

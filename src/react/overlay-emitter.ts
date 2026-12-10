@@ -3,7 +3,7 @@ import styles from "../wtc-barfystars.module.css";
 
 /**
  * Find the dialog that should host the particle layer. A native modal and its
- * backdrop paint in the browser's top layer, above every ordinary page element.
+ * backdrop paint in the browser's top layer, above all other elements.
  * Appending to the end of `body` (even with a high `z-index`) cannot put
  * particles above the modal, so the layer needs to render with the dialog.
  */
@@ -11,12 +11,15 @@ function findModal(element: Element): HTMLDialogElement | null {
   const supportsModal =
     element.ownerDocument.defaultView?.CSS?.supports("selector(:modal)");
   const selector = supportsModal ? "dialog:modal" : "dialog[open]";
+
   for (let node: Element | null = element; node;) {
     const dialog = node.closest<HTMLDialogElement>(selector);
     if (dialog) return dialog;
+
     const root = node.getRootNode();
     node = "host" in root ? (root as ShadowRoot).host : null;
   }
+
   return null;
 }
 
@@ -28,6 +31,7 @@ export class OverlayEmitter extends Emitter<Element> {
     const layer = element.ownerDocument.createElement("span");
     layer.setAttribute("aria-hidden", "true");
     layer.className = `${styles.layer} ${styles.overlay}`;
+
     super(
       element,
       { action: false, particleContainer: layer },
