@@ -24,6 +24,8 @@ export interface BarfyStarsOptions {
   particleContainer?: HTMLElement;
 }
 
+type LiveOptions = Omit<BarfyStarsOptions, "particleContainer">;
+
 const ACTIONS = {
   HOVER: 0,
   CLICK: 1,
@@ -62,8 +64,9 @@ class Particle {
    */
   constructor(emitter: BarfyStars<Element>) {
     this.emitter = emitter;
-    this.element = document.createElement("span");
-    const variant = Math.floor(Math.random() * this.emitter.numUniqueParticles) + 1;
+    this.element =
+      emitter.particleContainer.ownerDocument.createElement("span");
+    const variant = selectParticleVariant(emitter.numUniqueParticles);
     this.element.className = this.emitter.getParticleClasses(variant);
     this.element.dataset.barfystarsParticle = String(variant);
 
@@ -71,7 +74,7 @@ class Particle {
     this.momentum = new vector(
       this.momentumfactor * -1 + randomFactorX * (this.momentumfactor * 2),
       this.momentumfactor * -1 +
-        Math.random() * (this.momentumfactor * (-1 - this.gravityFactor))
+        Math.random() * (this.momentumfactor * (-1 - this.gravityFactor)),
     );
     this.position = this.momentum.multiplyScalarNew(10);
     this.position.y = 0;
@@ -192,7 +195,7 @@ class Particle {
 /**
  * BarfyStars
  * Turn any element into a particle system fountain.
- * 
+ *
  * @param {DOMNode} element
  * @param {object} options
  * @param {string | boolean} options.action - 'hover', 'click', 'callback' or false. Default is 'hover'
@@ -200,7 +203,7 @@ class Particle {
  * @param {number} options.gravity - The gravity to apply to the particles.
  * @param {number} options.friction - The friction to apply to the particles' momentum.
  * @param {number} options.numParticles - The number of particles to spawn.
- * @param {number} options.numUniqueParticles - Number of unique particles to use. 
+ * @param {number} options.numUniqueParticles - Number of unique particles to use.
  * @param {number} options.scaleInitial - The initial scale of the particles
  * @param {number} options.scaleFactor - A multiplier used to reduce the scale of the particles over time.
  * @param {number} options.removeAt - The point, in scale, at which the particles need to be removed.
@@ -212,13 +215,24 @@ class Particle {
 class BarfyStars<T extends Element = HTMLElement> {
   element: T;
   particleContainer: HTMLElement | T;
+  private readonly view: Window | null;
+  private readonly readDataConfig: boolean;
+  private readonly classContainer: Element;
+  private readonly addedClasses = new Set<string>();
+  private readonly pendingRemovals = new Set<Particle>();
   private animationFrame?: number;
   private cssTimeout?: ReturnType<typeof setTimeout>;
-  private measuringFPS = false;
+  private removalTimeout?: ReturnType<typeof setTimeout>;
+  private destroyed = false;
+  private listeningForResize = false;
   private originalInlineStyle?: string | null;
   private originalStyle?: CSSStyleDeclaration;
-  private onResize?: () => void;
-  private onBarf?: () => void;
+  private readonly onResize = () => this.updateWrapperStyles();
+  private readonly onBarf = () => this.barf();
+  private readonly onFrame = () => {
+    this.animationFrame = undefined;
+    if (this.running) this.run();
+  };
   private eventTarget?: Element | Window;
   private eventType?: string;
   private _configured?: boolean;
@@ -241,95 +255,132 @@ class BarfyStars<T extends Element = HTMLElement> {
   private _respondToResize?: boolean;
   private _eventName?: string;
 
-  constructor(element: T, options?: BarfyStarsOptions) {
+  constructor(
+    element: T,
+    options?: BarfyStarsOptions,
+    { readDataConfig = true }: { readDataConfig?: boolean } = {},
+  ) {
     this.element = element;
+    this.view = element.ownerDocument.defaultView;
+    this.readDataConfig = readDataConfig;
     this.particleContainer = options?.particleContainer || element;
 
+    if (this.particleContainer !== element) {
+      this.classContainer = this.particleContainer;
+    } else {
+      this.originalInlineStyle = element.getAttribute("style");
+      this.originalStyle = this.view?.getComputedStyle(element);
+      this.classContainer = this.wrapper;
+      element.parentNode!.insertBefore(this.classContainer, element);
+      this.classContainer.appendChild(element);
+    }
+
+    this.applyOptions(options ?? {});
+    this.updateWrapperStyles(false);
+    this.working = true;
+    this.configured = true;
+    if (++activeEmitters === 1) fpsMeasure.start();
+  }
+
+  /** Replace the live options without remounting the emitter or clearing particles. */
+  updateOptions(options: LiveOptions) {
+    if (!this.destroyed) this.applyOptions(options);
+  }
+
+  private applyOptions(options: LiveOptions) {
+    const dataConfig = this.getDataConfig();
+    const option = <Key extends keyof LiveOptions>(
+      key: Key,
+    ): LiveOptions[Key] => {
+      if (dataConfig && Object.prototype.hasOwnProperty.call(dataConfig, key)) {
+        const value = dataConfig[key];
+        if (typeof value !== "object" || value === null) return value;
+      }
+      return options[key];
+    };
+
+    this.action = option("action");
+    this.momentum = numericOption(option("momentum"));
+    this.gravity = numericOption(option("gravity"));
+    this.friction = numericOption(option("friction"));
+    this.numParticles = numericOption(option("numParticles"));
+    this.numUniqueParticles = numericOption(option("numUniqueParticles"));
+    this.scaleInitial = numericOption(option("scaleInitial"));
+    this.scaleFactor = numericOption(option("scaleFactor"));
+    this.removeAt = numericOption(option("removeAt"));
+    const additionalClasses = option("additionalClasses");
+    this.additionalClasses =
+      typeof additionalClasses === "string" ? additionalClasses : undefined;
+    const respondToResize: unknown = option("respondToResize");
+    this.respondToResize =
+      respondToResize !== false && respondToResize !== "false";
+    const eventName = option("eventName");
+    this.eventName = typeof eventName === "string" ? eventName : undefined;
+
+    switch (this.action) {
+      case false:
+        this.setActionListener();
+        break;
+      case ACTIONS.CLICK:
+        this.setActionListener(this.element, "click");
+        break;
+      case ACTIONS.CALLBACK:
+        this.setActionListener(this.view ?? undefined, this.eventName);
+        break;
+      default:
+        this.setActionListener(this.element, "pointerenter");
+        break;
+    }
+
+    this.syncAdditionalClasses(this.additionalClasses);
+    this.setResizeListener(
+      this.respondToResize && this.classContainer === this._wrapper,
+    );
+  }
+
+  private getDataConfig(): LiveOptions | undefined {
+    if (!this.readDataConfig) return;
+    const attribute = this.element.getAttribute("data-config");
+    if (!attribute) return;
     try {
-      if (options && typeof options === 'object') {
-        this.action = options.action;
-        this.momentum = options.momentum;
-        this.gravity = options.gravity;
-        this.friction = options.friction;
-        this.numParticles = options.numParticles;
-        this.numUniqueParticles = options.numUniqueParticles;
-        this.scaleInitial = options.scaleInitial;
-        this.scaleFactor = options.scaleFactor;
-        this.removeAt = options.removeAt;
-        this.additionalClasses = options.additionalClasses;
-        const respondToResize: unknown = options.respondToResize;
-        this.respondToResize = respondToResize !== false && respondToResize !== "false";
-        this.eventName = options.eventName;
+      const config: unknown = JSON.parse(attribute);
+      if (config && typeof config === "object" && !Array.isArray(config)) {
+        return config as LiveOptions;
       }
-
-      // the config set on the element overwrites the options passed to the class
-      const dataConfig = element.getAttribute("data-config");
-      if (dataConfig) {
-        let config: BarfyStarsOptions = JSON.parse(dataConfig);
-
-        this.action = config.action;
-        this.momentum = config.momentum;
-        this.gravity = config.gravity;
-        this.friction = config.friction;
-        this.numParticles = config.numParticles;
-        this.numUniqueParticles = config.numUniqueParticles;
-        this.scaleInitial = config.scaleInitial;
-        this.scaleFactor = config.scaleFactor;
-        this.removeAt = config.removeAt;
-        this.additionalClasses = config.additionalClasses;
-        const respondToResize: unknown = config.respondToResize;
-        this.respondToResize = respondToResize !== false && respondToResize !== "false";
-        this.eventName = config.eventName;
-      }
-
-      this.working = true;
-      this.configured = true;
     } catch (error) {
-      console.log(error);
+      console.warn("Ignoring invalid BarfyStars data-config:", error);
     }
+  }
 
-    if (this.respondToResize && this.particleContainer === this.element) {
-      this.onResize = () => {
-        clearTimeout(this.cssTimeout);
-        this.ammendCSS();
-      };
-      window.addEventListener("resize", this.onResize);
-    }
+  private setActionListener(target?: Element | Window, type?: string) {
+    if (target === this.eventTarget && type === this.eventType) return;
+    if (this.eventType)
+      this.eventTarget?.removeEventListener(this.eventType, this.onBarf);
+    if (type) target?.addEventListener(type, this.onBarf);
+    this.eventTarget = target;
+    this.eventType = type;
+  }
 
-    if (this.configured) {
-      if (this.particleContainer === this.element) {
-        this.originalInlineStyle = this.element.getAttribute("style");
-        this.originalStyle = getComputedStyle(this.element);
-        this.element.parentElement!.insertBefore(this.wrapper, this.element);
-        this.wrapper.appendChild(this.element);
-        this.ammendCSS(false);
+  private setResizeListener(listen: boolean) {
+    if (!this.view || listen === this.listeningForResize) return;
+    if (listen) this.view.addEventListener("resize", this.onResize);
+    else this.view.removeEventListener("resize", this.onResize);
+    this.listeningForResize = listen;
+  }
+
+  private syncAdditionalClasses(className: string) {
+    const desired = new Set(className.split(/\s+/).filter(Boolean));
+    const { classList } = this.classContainer;
+    for (const name of this.addedClasses) {
+      if (!desired.has(name)) {
+        classList.remove(name);
+        this.addedClasses.delete(name);
       }
-
-      activeEmitters++;
-      this.measuringFPS = true;
-      if (activeEmitters === 1) fpsMeasure.start();
-
-      this.onBarf = this.barf.bind(this);
-
-      if (this.action !== false) {
-        switch (this.action) {
-          case ACTIONS.CLICK:
-            this.eventTarget = this.element;
-            this.eventType = "click";
-            break;
-
-          case ACTIONS.CALLBACK:
-            this.eventTarget = window;
-            this.eventType = this.eventName;
-            break;
-
-          // default is `hover`
-          default:
-            this.eventTarget = this.element;
-            this.eventType = "pointerenter";
-            break;
-        }
-        this.eventTarget.addEventListener(this.eventType, this.onBarf);
+    }
+    for (const name of desired) {
+      if (!classList.contains(name)) {
+        classList.add(name);
+        this.addedClasses.add(name);
       }
     }
   }
@@ -339,19 +390,17 @@ class BarfyStars<T extends Element = HTMLElement> {
   }
 
   destroy() {
+    if (this.destroyed) return;
+    this.destroyed = true;
     this.working = false;
     this.running = false;
-    if (this.animationFrame !== undefined) cancelAnimationFrame(this.animationFrame);
-    if (this.measuringFPS) {
-      this.measuringFPS = false;
-      activeEmitters--;
-      if (activeEmitters === 0) fpsMeasure.stop();
-    }
+    if (--activeEmitters === 0) fpsMeasure.stop();
     clearTimeout(this.cssTimeout);
-    if (this.onResize) window.removeEventListener("resize", this.onResize);
-    if (this.eventType && this.onBarf) {
-      this.eventTarget?.removeEventListener(this.eventType, this.onBarf);
-    }
+    clearTimeout(this.removalTimeout);
+    this.pendingRemovals.clear();
+    this.setResizeListener(false);
+    this.setActionListener();
+    this.syncAdditionalClasses("");
     this.particles.forEach((particle) => particle.element.remove());
     this.particles.length = 0;
     if (this._wrapper) {
@@ -360,85 +409,109 @@ class BarfyStars<T extends Element = HTMLElement> {
       } else {
         this._wrapper.remove();
       }
-      if (this.originalInlineStyle === null) this.element.removeAttribute("style");
-      else this.element.setAttribute("style", this.originalInlineStyle!);
+      if (this.originalInlineStyle === null)
+        this.element.removeAttribute("style");
+      else if (this.originalInlineStyle !== undefined) {
+        this.element.setAttribute("style", this.originalInlineStyle);
+      }
       this._wrapper = null;
     }
   }
 
+  /** Legacy alias for refreshing the standalone wrapper's layout. */
   ammendCSS(hasTimeout = true) {
-    let w = this.wrapper;
-    if (!("style" in this.element)) return;
-    const e = this.element as T & ElementCSSInlineStyle;
+    this.updateWrapperStyles(hasTimeout);
+  }
 
-    w.style.cssText = "";
-    e.style.cssText = "";
+  private updateWrapperStyles(hasTimeout = true) {
+    const wrapper = this._wrapper;
+    const originalStyle = this.originalStyle;
+    if (
+      this.destroyed ||
+      !wrapper ||
+      !originalStyle ||
+      !("style" in this.element)
+    )
+      return;
+    const targetStyle = (this.element as T & ElementCSSInlineStyle).style;
+    const wrapperStyle = wrapper.style;
+
+    clearTimeout(this.cssTimeout);
+    wrapperStyle.cssText = "";
+    targetStyle.cssText = "";
 
     this.cssTimeout = setTimeout(
       () => {
-        w.style.display = this.originalStyle!.display;
-        w.style.position = this.originalStyle!.position;
-        w.style.width = this.originalStyle!.width;
-        w.style.height = this.originalStyle!.height;
-        w.style.top = this.originalStyle!.top;
-        w.style.right = this.originalStyle!.right;
-        w.style.bottom = this.originalStyle!.bottom;
-        w.style.left = this.originalStyle!.left;
-        w.style.marginRight = this.originalStyle!.marginRight;
-        w.style.pointerEvents = "none";
+        this.cssTimeout = undefined;
+        wrapperStyle.display = originalStyle.display;
+        wrapperStyle.position = originalStyle.position;
+        wrapperStyle.width = originalStyle.width;
+        wrapperStyle.height = originalStyle.height;
+        wrapperStyle.top = originalStyle.top;
+        wrapperStyle.right = originalStyle.right;
+        wrapperStyle.bottom = originalStyle.bottom;
+        wrapperStyle.left = originalStyle.left;
+        wrapperStyle.marginRight = originalStyle.marginRight;
+        wrapperStyle.pointerEvents = "none";
 
-        e.style.position = "relative";
-        e.style.top = "auto";
-        e.style.right = "auto";
-        e.style.bottom = "auto";
-        e.style.left = "auto";
-        e.style.marginRight = "auto";
-        e.style.pointerEvents = "all";
+        targetStyle.position = "relative";
+        targetStyle.top = "auto";
+        targetStyle.right = "auto";
+        targetStyle.bottom = "auto";
+        targetStyle.left = "auto";
+        targetStyle.marginRight = "auto";
+        targetStyle.pointerEvents = "all";
       },
-      hasTimeout ? 300 : 0
+      hasTimeout ? 300 : 0,
     );
   }
 
   run() {
+    if (this.destroyed) return;
     this.particles.forEach((particle) => {
       particle.run();
     });
 
-    if (this.running) this.animationFrame = requestAnimationFrame(this.run.bind(this));
-  }
-
-  addParticles() {
-    if (this.working) {
-      for (let i = 0; i < this.numParticles; i++) {
-        this.addParticle();
-      }
-      if (this.particles.length > 0) this.running = true;
+    if (this.particles.length === 0) this.running = false;
+    else if (this.running && this.animationFrame === undefined) {
+      this.animationFrame = this.view?.requestAnimationFrame(this.onFrame);
     }
   }
 
+  addParticles() {
+    if (this.destroyed || !this.working) return;
+    for (let i = 0; i < this.numParticles; i++) {
+      this.addParticle();
+    }
+    if (this.particles.length > 0) this.running = true;
+  }
+
   addParticle() {
-    if (fpsMeasure.average60 > 20) {
-      let particle = new Particle(this);
-      if (particle.element) {
-        this.particles.push(particle);
-        this.particleContainer.appendChild(particle.element);
-      }
+    if (!this.destroyed && fpsMeasure.average60 > 20) {
+      const particle = new Particle(this);
+      this.particles.push(particle);
+      this.particleContainer.appendChild(particle.element);
     }
   }
 
   removeParticle(particle: Particle) {
-    setTimeout(() => {
+    if (this.destroyed) return;
+    this.pendingRemovals.add(particle);
+    if (this.removalTimeout !== undefined) return;
+
+    // Defer until after particle construction and the current simulation pass.
+    this.removalTimeout = setTimeout(() => {
+      this.removalTimeout = undefined;
       for (let i = this.particles.length - 1; i >= 0; i--) {
-        if (this.particles[i] === particle) {
+        if (this.pendingRemovals.has(this.particles[i]))
           this.particles.splice(i, 1);
-        }
       }
-      if (this.particles.length <= 0) {
-        this.running = false;
+      for (const removed of this.pendingRemovals) {
+        if (removed.element.parentNode === this.particleContainer)
+          removed.element.remove();
       }
-      try {
-        this.particleContainer.removeChild(particle.element);
-      } catch (error) {}
+      this.pendingRemovals.clear();
+      if (this.particles.length === 0) this.running = false;
     }, 0);
   }
 
@@ -457,9 +530,13 @@ class BarfyStars<T extends Element = HTMLElement> {
   }
 
   set running(value: boolean) {
-    let oldValue = this.running;
-    this._running = value === true;
-    if (this._running === true && oldValue === false) {
+    const wasRunning = this.running;
+    this._running = value === true && !this.destroyed;
+    if (!this._running) {
+      if (this.animationFrame !== undefined)
+        this.view?.cancelAnimationFrame(this.animationFrame);
+      this.animationFrame = undefined;
+    } else if (!wasRunning) {
       this.run();
     }
   }
@@ -469,7 +546,7 @@ class BarfyStars<T extends Element = HTMLElement> {
 
   get wrapper(): HTMLDivElement {
     if (!this._wrapper) {
-      this._wrapper = document.createElement("div");
+      this._wrapper = this.element.ownerDocument.createElement("div");
       this._wrapper.className = this.wrapperClassname;
     }
 
@@ -484,7 +561,9 @@ class BarfyStars<T extends Element = HTMLElement> {
   }
 
   get particleClasses(): string {
-    return this.getParticleClasses(Math.floor(Math.random() * this.numUniqueParticles) + 1);
+    return this.getParticleClasses(
+      selectParticleVariant(this.numUniqueParticles),
+    );
   }
 
   getParticleClasses(variant: number): string {
@@ -494,7 +573,7 @@ class BarfyStars<T extends Element = HTMLElement> {
   }
 
   set numUniqueParticles(value: number | undefined) {
-    if (!isNaN(value as number)) this._numUniqueParticles = value;
+    if (value === undefined || !isNaN(value)) this._numUniqueParticles = value;
   }
   get numUniqueParticles(): number {
     return this._numUniqueParticles || 5;
@@ -523,62 +602,61 @@ class BarfyStars<T extends Element = HTMLElement> {
       this._wrapperClassname = value;
   }
   get wrapperClassname(): string {
-    return `${this._wrapperClassname || styles.wrapper} ${
-      this.additionalClasses
-    }`;
+    return `${this._wrapperClassname || styles.wrapper} ${this.additionalClasses}`;
   }
 
   set momentum(value: number | undefined) {
-    if (!isNaN(value as number)) this._momentum = value;
+    if (value === undefined || !isNaN(value)) this._momentum = value;
   }
   get momentum(): number | null {
     return this._momentum || null;
   }
 
   set gravity(value: number | undefined) {
-    if (!isNaN(value as number)) this._gravity = value;
+    if (value === undefined || !isNaN(value)) this._gravity = value;
   }
   get gravity(): number | null {
     return this._gravity || null;
   }
 
   set friction(value: number | undefined) {
-    if (!isNaN(value as number)) this._friction = value;
+    if (value === undefined || !isNaN(value)) this._friction = value;
   }
   get friction(): number | null {
     return this._friction || null;
   }
 
   set numParticles(value: number | undefined) {
-    if (!isNaN(value as number)) this._numParticles = value;
+    if (value === undefined || !isNaN(value)) this._numParticles = value;
   }
   get numParticles(): number {
     return this._numParticles || 20;
   }
 
   set scaleInitial(value: number | undefined) {
-    if (!isNaN(value as number)) this._scaleInitial = value;
+    if (value === undefined || !isNaN(value)) this._scaleInitial = value;
   }
   get scaleInitial(): number | null {
     return this._scaleInitial || null;
   }
 
   set scaleFactor(value: number | undefined) {
-    if (!isNaN(value as number)) this._scaleFactor = value;
+    if (value === undefined || !isNaN(value)) this._scaleFactor = value;
   }
   get scaleFactor(): number | null {
     return this._scaleFactor || null;
   }
 
   set removeAt(value: number | undefined) {
-    if (!isNaN(value as number)) this._removeAt = value;
+    if (value === undefined || !isNaN(value)) this._removeAt = value;
   }
   get removeAt(): number | null {
     return this._removeAt || null;
   }
 
   set additionalClasses(value: string | undefined) {
-    if (typeof value == "string") this._additionalClasses = value;
+    if (value === undefined || typeof value === "string")
+      this._additionalClasses = value;
   }
   get additionalClasses(): string {
     return this._additionalClasses || "";
@@ -592,11 +670,23 @@ class BarfyStars<T extends Element = HTMLElement> {
   }
 
   set eventName(value: string | undefined) {
-    if (typeof value === "string") this._eventName = value;
+    if (value === undefined || typeof value === "string")
+      this._eventName = value;
   }
   get eventName(): string {
     return this._eventName || "barf_stars";
   }
+}
+
+function numericOption(value: unknown): number | undefined {
+  if (typeof value !== "number" && (typeof value !== "string" || !value.trim()))
+    return;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : undefined;
+}
+
+function selectParticleVariant(numUniqueParticles: number): number {
+  return Math.floor(Math.random() * numUniqueParticles) + 1;
 }
 
 export { BarfyStars as default, Particle, ACTIONS };

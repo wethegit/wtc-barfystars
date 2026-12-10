@@ -3,9 +3,6 @@ const DEFAULT_FPS = 60;
 
 /** Based on wtc-measure-fps (see LICENSE). Shared by emitters. */
 class MeasureFPS {
-  current = 0;
-  low = DEFAULT_FPS;
-  averageOverall = DEFAULT_FPS;
   average60 = DEFAULT_FPS;
 
   private frame: number | null = null;
@@ -19,13 +16,13 @@ class MeasureFPS {
       this.frame !== null ||
       typeof globalThis.requestAnimationFrame !== "function" ||
       typeof globalThis.cancelAnimationFrame !== "function"
-    ) return;
+    )
+      return;
 
     this.lastTime = undefined;
     this.ticks = 0;
     this.recentTotal = 0;
-    this.current = 0;
-    this.low = this.averageOverall = this.average60 = DEFAULT_FPS;
+    this.average60 = DEFAULT_FPS;
     this.frame = globalThis.requestAnimationFrame(this.sample);
   }
 
@@ -45,11 +42,7 @@ class MeasureFPS {
       this.recent[index] = fps;
       this.recentTotal += fps;
 
-      this.current = fps;
-      this.low = this.ticks === 0 ? fps : Math.min(this.low, fps);
-      this.ticks++;
-      this.averageOverall += (fps - this.averageOverall) / this.ticks;
-      this.average60 = this.recentTotal / Math.min(this.ticks, SAMPLE_SIZE);
+      this.average60 = this.recentTotal / Math.min(++this.ticks, SAMPLE_SIZE);
     }
     this.frame = globalThis.requestAnimationFrame(this.sample);
   };
