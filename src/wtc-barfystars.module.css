@@ -13,6 +13,19 @@
     inset: auto;
 }
 
+:where(.layer.overlay[popover]) {
+    background: transparent;
+    border: 0;
+    color: inherit;
+    margin: 0;
+    overflow: visible;
+    padding: 0;
+}
+
+:where(.layer.overlay)::backdrop {
+    pointer-events: none;
+}
+
 :where(.particle) {
     display: block;
     height: 1px;

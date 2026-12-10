@@ -3,7 +3,7 @@
 import {
   createElement,
   useCallback,
-  useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ComponentPropsWithRef,
@@ -13,17 +13,24 @@ import {
   type Ref,
   type RefCallback,
 } from "react";
-import Emitter, { type BarfyStarsOptions as EmitterOptions } from "../wtc-barfystars.js";
-import styles from "../wtc-barfystars.module.css";
+import Emitter, {
+  type BarfyStarsOptions as EmitterOptions,
+} from "../wtc-barfystars.js";
+import { OverlayEmitter } from "./overlay-emitter.js";
+import { attachTargetRef } from "./refs.js";
 
 export type BarfyStarsOptions = Omit<EmitterOptions, "particleContainer">;
 export type BarfyStarsTag = keyof JSX.IntrinsicElements;
+
+type TargetProps<Props> = Props extends unknown
+  ? Omit<Props, "as" | "options" | "enabled">
+  : never;
 
 export type BarfyStarsProps<T extends ElementType = "div"> = {
   as?: T;
   options?: BarfyStarsOptions;
   enabled?: boolean;
-} & Omit<ComponentPropsWithRef<NoInfer<T>>, "as" | "options" | "enabled" | "dangerouslySetInnerHTML">;
+} & TargetProps<ComponentPropsWithRef<NoInfer<T>>>;
 
 export interface UseBarfyStarsReturn<T extends Element = HTMLElement> {
   ref: RefCallback<T>;
@@ -32,87 +39,59 @@ export interface UseBarfyStarsReturn<T extends Element = HTMLElement> {
   element: T | null;
 }
 
-class OverlayEmitter extends Emitter<Element> {
-  declare particleContainer: HTMLElement;
-
-  constructor(element: Element, options: EmitterOptions & { particleContainer: HTMLElement }) {
-    super(element, options);
-  }
-
-  run() {
-    const { left, top, width, height } = this.element.getBoundingClientRect();
-    Object.assign(this.particleContainer.style, {
-      left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px`,
-    });
-    super.run();
-  }
-}
-
 export function useBarfyStars<T extends Element = HTMLElement>(
   options: BarfyStarsOptions = {},
   enabled = true,
-  overlay = false
+  overlay = false,
 ): UseBarfyStarsReturn<T> {
   const [element, ref] = useState<T | null>(null);
   const [container, containerRef] = useState<HTMLElement | null>(null);
   const instance = useRef<Emitter<Element> | null>(null);
-  const {
-    action, momentum, gravity, friction, numParticles, numUniqueParticles,
-    scaleInitial, scaleFactor, removeAt, additionalClasses, respondToResize,
-    eventName,
-  } = options;
+  const externalLayer = overlay ? null : container;
 
-  useEffect(() => {
+  // Disconnect before consumer layout effects (and before the next native event).
+  useLayoutEffect(() => {
     if (!element || !enabled) return;
-    const layer = overlay ? element.ownerDocument.createElement("span") : container;
-    if (!layer) return;
+    let emitter: Emitter<Element>;
     if (overlay) {
-      layer.setAttribute("aria-hidden", "true");
-      layer.className = [styles.layer, styles.overlay, additionalClasses]
-        .filter(Boolean).join(" ");
-      element.ownerDocument.body?.append(layer);
+      emitter = new OverlayEmitter(element);
+    } else {
+      if (!externalLayer || element.isSameNode(externalLayer)) return;
+      emitter = new Emitter(
+        element,
+        { action: false, particleContainer: externalLayer },
+        { readDataConfig: false },
+      );
     }
-    const Controller = overlay ? OverlayEmitter : Emitter;
-    const emitter = new Controller(element, {
-      action, momentum, gravity, friction, numParticles, numUniqueParticles,
-      scaleInitial, scaleFactor, removeAt, additionalClasses, respondToResize,
-      eventName, particleContainer: layer,
-    });
     instance.current = emitter;
     return () => {
-      emitter.destroy();
-      if (overlay) layer.remove();
       instance.current = null;
+      emitter.destroy();
     };
-  }, [
-    element, container, enabled, overlay, action, momentum, gravity, friction,
-    numParticles, numUniqueParticles, scaleInitial, scaleFactor, removeAt,
-    additionalClasses, respondToResize, eventName,
-  ]);
+  }, [element, externalLayer, enabled, overlay]);
+
+  useLayoutEffect(() => {
+    instance.current?.updateOptions(options);
+  });
 
   const barf = useCallback(() => instance.current?.barf(), []);
   return { ref, containerRef, barf, element };
 }
 
-export function BarfyStars<T extends ElementType = "div">(
-  { as, options, enabled = true, ref: externalRef, ...props }: BarfyStarsProps<T>
-): ReactElement {
+export function BarfyStars<T extends ElementType = "div">({
+  as,
+  options,
+  enabled = true,
+  ref: externalRef,
+  ...props
+}: BarfyStarsProps<T>): ReactElement {
   const Component: ElementType = as ?? "div";
   const forwardedRef = externalRef as Ref<unknown> | undefined;
   const { ref } = useBarfyStars<Element>(options, enabled, true);
-  const targetRef = useCallback((node: unknown) => {
-    const DOMElement = (node as Element | null)?.ownerDocument?.defaultView?.Element;
-    ref(DOMElement && node instanceof DOMElement ? node : null);
-    const cleanup = typeof forwardedRef === "function" ?
-      forwardedRef(node) : undefined;
-    if (forwardedRef && typeof forwardedRef !== "function") forwardedRef.current = node;
-    return () => {
-      ref(null);
-      if (typeof cleanup === "function") cleanup();
-      else if (typeof forwardedRef === "function") forwardedRef(null);
-      else if (forwardedRef) forwardedRef.current = null;
-    };
-  }, [ref, forwardedRef]);
+  const targetRef = useCallback(
+    (node: unknown) => attachTargetRef(node, ref, forwardedRef),
+    [ref, forwardedRef],
+  );
 
   return createElement(Component, { ...props, ref: targetRef });
 }
