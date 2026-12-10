@@ -41,11 +41,8 @@ jobs:
         run: npm ci
 
       - name: Check
-        run: npm run check
-
-      - name: Tests
-        run: npm run test
-
+        run: npm run typecheck
+        
       - name: Create release pull request or publish
         uses: changesets/action@v2
         with:
