@@ -1,5 +1,10 @@
 {
-  "changelog": "@changesets/cli/changelog",
+  "changelog": [
+    "@changesets/changelog-github",
+    {
+      "repo": "wethegit/wtc-barfystars"
+    }
+  ],
   "commit": false,
   "access": "public",
   "baseBranch": "master"
